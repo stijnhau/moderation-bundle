@@ -1,0 +1,3 @@
+stijnhau_moderation:
+  banned_permanent: 'Your account has been banned: %reason%'
+  banned_until: 'Your account has been banned until %until%: %reason%'

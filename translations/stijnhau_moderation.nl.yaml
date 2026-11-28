@@ -1,0 +1,13 @@
+error:
+  cannot_target_self: 'Dat kun je niet bij jezelf doen.'
+  cannot_target_admin: 'Dat kun je niet bij een andere admin doen.'
+  reason_required: 'Geef een reden - die komt in het auditlog.'
+  reason_too_long: 'Houd de reden onder de 500 tekens.'
+  end_in_past: 'Kies een einde in de toekomst.'
+  not_banned: '%name% is niet verbannen.'
+  not_muted: '%name% is niet gedempt.'
+  already_admin: '%name% is al admin.'
+  not_admin: '%name% is geen admin.'
+  banned_cannot_be_admin: 'Een verbannen account kan geen admin worden.'
+  cannot_revoke_self: 'Je kunt je eigen adminrol niet intrekken.'
+  muted: 'Je bent gedempt tot %until%: %reason%'

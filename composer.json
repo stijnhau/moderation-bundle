@@ -1,0 +1,46 @@
+{
+    "name": "stijnhau/moderation-bundle",
+    "description": "User moderation for Symfony apps: temporary or permanent bans and mutes with reasons, admin role changes, an audit log, and ban enforcement at login and mid-session.",
+    "keywords": ["symfony", "bundle", "moderation", "ban", "mute", "audit log", "admin"],
+    "homepage": "https://github.com/stijnhau/moderation-bundle",
+    "type": "symfony-bundle",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.4",
+        "doctrine/doctrine-bundle": "^3.4",
+        "doctrine/orm": "^3.8",
+        "psr/clock": "^1.0",
+        "psr/event-dispatcher": "^1.0",
+        "symfony/clock": "^8.1",
+        "symfony/config": "^8.1",
+        "symfony/dependency-injection": "^8.1",
+        "symfony/framework-bundle": "^8.1",
+        "symfony/http-kernel": "^8.1",
+        "symfony/translation-contracts": "^3.5"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^13.4",
+        "symfony/browser-kit": "^8.1",
+        "symfony/event-dispatcher": "^8.1",
+        "symfony/security-bundle": "^8.1",
+        "symfony/translation": "^8.1",
+        "symfony/yaml": "^8.1"
+    },
+    "suggest": {
+        "symfony/security-bundle": "For ban enforcement: the login user checker and ending banned users' open sessions"
+    },
+    "autoload": {
+        "psr-4": {
+            "Stijnhau\\ModerationBundle\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Stijnhau\\ModerationBundle\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable"
+}

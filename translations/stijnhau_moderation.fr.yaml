@@ -1,0 +1,13 @@
+error:
+  cannot_target_self: 'Vous ne pouvez pas faire cela sur vous-même.'
+  cannot_target_admin: 'Vous ne pouvez pas faire cela sur un autre admin.'
+  reason_required: "Indiquez une raison - elle figure dans le journal d'audit."
+  reason_too_long: 'Gardez la raison sous 500 caractères.'
+  end_in_past: 'Choisissez une fin dans le futur.'
+  not_banned: "%name% n'est pas banni."
+  not_muted: "%name% n'est pas réduit au silence."
+  already_admin: '%name% est déjà admin.'
+  not_admin: "%name% n'est pas admin."
+  banned_cannot_be_admin: 'Un compte banni ne peut pas devenir admin.'
+  cannot_revoke_self: 'Vous ne pouvez pas retirer votre propre rôle admin.'
+  muted: "Vous êtes réduit au silence jusqu'au %until% : %reason%"

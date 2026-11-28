@@ -1,0 +1,13 @@
+error:
+  cannot_target_self: "You can't do that to yourself."
+  cannot_target_admin: "You can't do that to another admin."
+  reason_required: 'Give a reason - it goes in the audit log.'
+  reason_too_long: 'Keep the reason under 500 characters.'
+  end_in_past: 'Pick an end in the future.'
+  not_banned: '%name% is not banned.'
+  not_muted: '%name% is not muted.'
+  already_admin: '%name% is already an admin.'
+  not_admin: '%name% is not an admin.'
+  banned_cannot_be_admin: 'A banned account cannot be made admin.'
+  cannot_revoke_self: 'You cannot revoke your own admin role.'
+  muted: 'You are muted until %until%: %reason%'
