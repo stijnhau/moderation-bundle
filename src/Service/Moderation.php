@@ -18,7 +18,7 @@ use Stijnhau\ModerationBundle\Model\ModeratableUserInterface;
  * ModerationExceptions.
  *
  * Rules: never yourself; never another admin (`protect_admins`); a reason
- * when `require_reason` is on; a ban/mute's end in the future; and no
+ * where `require_reason` asks for one; a ban/mute's end in the future; and no
  * unbanning someone who isn't banned and the like.
  */
 final class Moderation
@@ -31,14 +31,15 @@ final class Moderation
     public const string ADMIN_REVOKED = 'admin_revoked';
 
     /**
-     * @param array<string, string> $actionNames Moderation::* => what the audit log calls it
+     * @param array<string, string> $actionNames    Moderation::* => what the audit log calls it
+     * @param list<string>          $reasonRequired the Moderation::* actions that need a reason
      */
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly ClockInterface $clock,
         private readonly ?AuditLog $auditLog,
         private readonly array $actionNames,
-        private readonly bool $requireReason,
+        private readonly array $reasonRequired,
         private readonly bool $protectAdmins,
         private readonly ?EventDispatcherInterface $eventDispatcher = null,
     ) {
@@ -55,7 +56,7 @@ final class Moderation
     {
         $now = $this->clock->now();
         $this->assertMayActOn($admin, $target);
-        $reason = $this->reason($reason);
+        $reason = $this->reason($reason, self::BANNED);
         if (null !== $until && $until <= $now) {
             throw new ModerationException('error.end_in_past');
         }
@@ -75,7 +76,7 @@ final class Moderation
         if (!$target->isBanned($this->clock->now())) {
             throw new ModerationException('error.not_banned', ['%name%' => $target->getModerationName()]);
         }
-        $reason = $this->reason($reason);
+        $reason = $this->reason($reason, self::UNBANNED);
 
         $target->liftBan();
         $this->save(self::UNBANNED, $admin, $target, $reason, array_filter(['reason' => $reason]) + $details);
@@ -90,7 +91,7 @@ final class Moderation
     {
         $now = $this->clock->now();
         $this->assertMayActOn($admin, $target);
-        $reason = $this->reason($reason);
+        $reason = $this->reason($reason, self::MUTED);
         if ($until <= $now) {
             throw new ModerationException('error.end_in_past');
         }
@@ -110,7 +111,7 @@ final class Moderation
         if (!$target->isMuted($this->clock->now())) {
             throw new ModerationException('error.not_muted', ['%name%' => $target->getModerationName()]);
         }
-        $reason = $this->reason($reason);
+        $reason = $this->reason($reason, self::UNMUTED);
 
         $target->liftMute();
         $this->save(self::UNMUTED, $admin, $target, $reason, array_filter(['reason' => $reason]) + $details);
@@ -129,7 +130,7 @@ final class Moderation
         if ($target->isBanned($this->clock->now())) {
             throw new ModerationException('error.banned_cannot_be_admin');
         }
-        $reason = $this->reason($reason);
+        $reason = $this->reason($reason, self::ADMIN_GRANTED);
 
         $target->grantAdmin();
         $this->save(self::ADMIN_GRANTED, $admin, $target, $reason, array_filter(['reason' => $reason]) + $details);
@@ -148,7 +149,7 @@ final class Moderation
         if (!$target->isAdmin()) {
             throw new ModerationException('error.not_admin', ['%name%' => $target->getModerationName()]);
         }
-        $reason = $this->reason($reason);
+        $reason = $this->reason($reason, self::ADMIN_REVOKED);
 
         $target->revokeAdmin();
         $this->save(self::ADMIN_REVOKED, $admin, $target, $reason, array_filter(['reason' => $reason]) + $details);
@@ -179,13 +180,13 @@ final class Moderation
         }
     }
 
-    private function reason(?string $reason): ?string
+    private function reason(?string $reason, string $action): ?string
     {
         $reason = null === $reason ? null : trim($reason);
         if ('' === $reason) {
             $reason = null;
         }
-        if ($this->requireReason && null === $reason) {
+        if (null === $reason && \in_array($action, $this->reasonRequired, true)) {
             throw new ModerationException('error.reason_required');
         }
         if (null !== $reason && mb_strlen($reason) > 500) {

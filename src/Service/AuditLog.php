@@ -53,6 +53,33 @@ final class AuditLog
         return $entry;
     }
 
+    /**
+     * An entry's details as one line for a list: a free-text `note` as-is,
+     * anything else as "key: value" pairs.
+     *
+     * @param array<string, mixed> $details
+     */
+    public static function summarize(array $details): ?string
+    {
+        if ([] === $details) {
+            return null;
+        }
+        if (isset($details['note']) && 1 === \count($details)) {
+            return (string) $details['note'];
+        }
+
+        return implode(', ', array_map(
+            static fn (string|int $key, mixed $value) => $key.': '.match (true) {
+                null === $value => '-',
+                \is_bool($value) => $value ? 'yes' : 'no',
+                \is_scalar($value) => (string) $value,
+                default => (string) json_encode($value),
+            },
+            array_keys($details),
+            $details,
+        ));
+    }
+
     /** "Name (#id)" - the frozen description a user subject gets. */
     public static function describe(ModeratableUserInterface $user): string
     {

@@ -23,7 +23,7 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 /**
  * stijnhau_moderation:
  *     user_class: App\Entity\User             # implements ModeratableUserInterface, uses ModerationTrait
- *     require_reason: true
+ *     require_reason: true                     # or a list: [banned, muted]
  *     protect_admins: true                     # admins can't ban/mute other admins
  *     audit_log:
  *         entry_class: App\Entity\AuditLogEntry  # extends AbstractAuditLogEntry; ~ for no audit log
@@ -44,6 +44,8 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
  */
 final class StijnhauModerationBundle extends AbstractBundle
 {
+    private const array ACTIONS = [Moderation::BANNED, Moderation::UNBANNED, Moderation::MUTED, Moderation::UNMUTED, Moderation::ADMIN_GRANTED, Moderation::ADMIN_REVOKED];
+
     protected string $extensionAlias = 'stijnhau_moderation';
 
     public function configure(DefinitionConfigurator $definition): void
@@ -51,7 +53,14 @@ final class StijnhauModerationBundle extends AbstractBundle
         $actions = $definition->rootNode()
             ->children()
                 ->scalarNode('user_class')->isRequired()->cannotBeEmpty()->end()
-                ->booleanNode('require_reason')->defaultTrue()->end()
+                ->variableNode('require_reason')
+                    ->info('true/false for every action, or a list of the actions that need one (banned, muted, ...)')
+                    ->defaultTrue()
+                    ->validate()
+                        ->ifTrue(static fn ($v) => !\is_bool($v) && !(\is_array($v) && array_is_list($v) && [] === array_diff($v, self::ACTIONS)))
+                        ->thenInvalid('require_reason must be true, false or a list of: '.implode(', ', self::ACTIONS).'.')
+                    ->end()
+                ->end()
                 ->booleanNode('protect_admins')->defaultTrue()->end()
                 ->arrayNode('audit_log')
                     ->addDefaultsIfNotSet()
@@ -73,7 +82,7 @@ final class StijnhauModerationBundle extends AbstractBundle
                 ->arrayNode('actions')
                     ->addDefaultsIfNotSet()
                     ->children();
-        foreach ([Moderation::BANNED, Moderation::UNBANNED, Moderation::MUTED, Moderation::UNMUTED, Moderation::ADMIN_GRANTED, Moderation::ADMIN_REVOKED] as $action) {
+        foreach (self::ACTIONS as $action) {
             $actions->scalarNode($action)->defaultValue($action)->cannotBeEmpty()->end();
         }
     }
@@ -125,7 +134,7 @@ final class StijnhauModerationBundle extends AbstractBundle
                 service('clock'),
                 null !== $entryClass ? service(AuditLog::class) : null,
                 $config['actions'],
-                $config['require_reason'],
+                \is_bool($config['require_reason']) ? ($config['require_reason'] ? self::ACTIONS : []) : $config['require_reason'],
                 $config['protect_admins'],
                 service('event_dispatcher')->nullOnInvalid(),
             ]);

@@ -115,6 +115,8 @@ final class ModerationTest extends WebTestCase
         self::getContainer()->get('test.'.AuditLog::class)->record('user.abandoned', null, 'quiet (#9)');
 
         [$system, $world] = $this->reader()->latest()->items;
+        self::assertSame('players: 3', AuditLog::summarize($world->getDetails()));
+        self::assertSame('Old free text', AuditLog::summarize(['note' => 'Old free text']));
         self::assertNull($system->getActor());
         self::assertSame(['world.deleted', 'World 2 (#5)', ['players' => 3]], [$world->getAction(), $world->getSubject(), $world->getDetails()]);
     }
