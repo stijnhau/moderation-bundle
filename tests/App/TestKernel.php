@@ -7,12 +7,15 @@ namespace Stijnhau\ModerationBundle\Tests\App;
 use Doctrine\Bundle\DoctrineBundle\DoctrineBundle;
 use Stijnhau\ModerationBundle\Query\AuditLogReader;
 use Stijnhau\ModerationBundle\Security\BannedUserChecker;
+use Stijnhau\ModerationBundle\Service\AbuseFlags;
 use Stijnhau\ModerationBundle\Service\AuditLog;
 use Stijnhau\ModerationBundle\Service\Moderation;
 use Stijnhau\ModerationBundle\Service\Reports;
 use Stijnhau\ModerationBundle\StijnhauModerationBundle;
+use Stijnhau\ModerationBundle\Tests\App\Entity\AbuseFlag;
 use Stijnhau\ModerationBundle\Tests\App\Entity\AuditLogEntry;
 use Stijnhau\ModerationBundle\Tests\App\Entity\User;
+use Stijnhau\ModerationBundle\Tests\App\Repository\AbuseFlagRepository;
 use Stijnhau\ModerationBundle\Tests\App\Repository\ReportRepository;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
@@ -86,12 +89,14 @@ final class TestKernel extends Kernel
             'audit_log' => ['entry_class' => AuditLogEntry::class],
             'actions' => ['banned' => 'user.banned'],
             'reports' => ['details_min' => 5, 'details_max' => 40, 'one_open_per_user' => true, 'limiter' => 'reports'],
+            'abuse_flags' => ['flag_class' => AbuseFlag::class],
             'enforcement' => ['redirect_route' => 'login'],
         ]);
         $services = $container->services();
-        foreach ([Moderation::class, AuditLog::class, AuditLogReader::class, BannedUserChecker::class, Reports::class] as $id) {
+        foreach ([Moderation::class, AuditLog::class, AuditLogReader::class, BannedUserChecker::class, Reports::class, AbuseFlags::class] as $id) {
             $services->alias('test.'.$id, $id)->public();
         }
+        $services->set(AbuseFlagRepository::class)->autowire()->autoconfigure()->public();
         $services->set(ReportRepository::class)->autowire()->autoconfigure()->public();
         $services->set('clock', MockClock::class)->args(['2026-01-01 12:00:00'])->public();
     }

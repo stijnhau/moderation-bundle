@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Stijnhau\ModerationBundle;
 
+use Stijnhau\ModerationBundle\Model\AbstractAbuseFlag;
 use Stijnhau\ModerationBundle\Model\AbstractAuditLogEntry;
 use Stijnhau\ModerationBundle\Model\ModeratableUserInterface;
 use Stijnhau\ModerationBundle\Query\AuditLogReader;
 use Stijnhau\ModerationBundle\Security\ActiveBanListener;
 use Stijnhau\ModerationBundle\Security\BannedUserChecker;
+use Stijnhau\ModerationBundle\Service\AbuseFlags;
 use Stijnhau\ModerationBundle\Service\AuditLog;
 use Stijnhau\ModerationBundle\Service\Moderation;
 use Stijnhau\ModerationBundle\Service\Reports;
@@ -41,6 +43,15 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
  *         details_max: 1000
  *         one_open_per_user: false             # true: no second report while the first is open
  *         limiter: ~                           # a framework.rate_limiter name: reports per reporter
+ *     abuse_flags:
+ *         flag_class: ~                        # extends AbstractAbuseFlag; ~ for no abuse flags
+ *         repeated_reports:                    # flag a user when this many open reports, from this
+ *             enabled: true                    # many people, came in within this many days
+ *             min_reports: 3
+ *             min_reporters: 2
+ *             days: 7
+ *         linked_accounts:
+ *             min_accounts: 3                  # fewer that share an address is common
  *     enforcement:
  *         enabled: true                        # end banned users' open sessions (needs SecurityBundle)
  *         redirect_route: app_login
@@ -82,6 +93,26 @@ final class StijnhauModerationBundle extends AbstractBundle
                         ->integerNode('details_max')->defaultValue(1000)->min(1)->end()
                         ->booleanNode('one_open_per_user')->defaultFalse()->end()
                         ->scalarNode('limiter')->defaultNull()->end()
+                    ->end()
+                ->end()
+                ->arrayNode('abuse_flags')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->scalarNode('flag_class')->defaultNull()->end()
+                        ->arrayNode('repeated_reports')
+                            ->canBeDisabled()
+                            ->children()
+                                ->integerNode('min_reports')->defaultValue(3)->min(1)->end()
+                                ->integerNode('min_reporters')->defaultValue(2)->min(1)->end()
+                                ->integerNode('days')->defaultValue(7)->min(1)->end()
+                            ->end()
+                        ->end()
+                        ->arrayNode('linked_accounts')
+                            ->addDefaultsIfNotSet()
+                            ->children()
+                                ->integerNode('min_accounts')->defaultValue(3)->min(2)->end()
+                            ->end()
+                        ->end()
                     ->end()
                 ->end()
                 ->arrayNode('enforcement')
@@ -154,6 +185,25 @@ final class StijnhauModerationBundle extends AbstractBundle
                 service('event_dispatcher')->nullOnInvalid(),
             ]);
 
+        $flags = $config['abuse_flags'];
+        $flagClass = $flags['flag_class'];
+        if (null !== $flagClass) {
+            if (class_exists($flagClass) && !is_subclass_of($flagClass, AbstractAbuseFlag::class)) {
+                throw new \InvalidArgumentException(\sprintf('stijnhau_moderation.abuse_flags.flag_class (%s) must extend %s.', $flagClass, AbstractAbuseFlag::class));
+            }
+            $services->set(AbuseFlags::class)
+                ->args([
+                    service('doctrine.orm.entity_manager'),
+                    service('clock'),
+                    $flagClass,
+                    $flags['repeated_reports']['enabled'],
+                    $flags['repeated_reports']['min_reports'],
+                    $flags['repeated_reports']['min_reporters'],
+                    $flags['repeated_reports']['days'],
+                    $flags['linked_accounts']['min_accounts'],
+                ]);
+        }
+
         $services->set(Reports::class)
             ->args([
                 service('doctrine.orm.entity_manager'),
@@ -162,6 +212,7 @@ final class StijnhauModerationBundle extends AbstractBundle
                 $config['reports']['details_max'],
                 $config['reports']['one_open_per_user'],
                 null !== $config['reports']['limiter'] ? service('limiter.'.$config['reports']['limiter']) : null,
+                null !== $flagClass ? service(AbuseFlags::class) : null,
             ]);
 
         if (!class_exists(SecurityBundle::class)) {

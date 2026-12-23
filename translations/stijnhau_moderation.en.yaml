@@ -18,3 +18,7 @@ error:
   report_too_many: "You've filed too many reports recently. Try again later."
   report_closed: "This report has already been handled."
   report_note_too_long: "Keep the note under %max% characters."
+  flag_dismissed: "This flag has already been handled."
+abuse_flag:
+  repeated_reports: "%count% open reports from %reporters% different players in the last %days% days."
+  multi_accounting: "%count% accounts that seem to belong together: %accounts%."

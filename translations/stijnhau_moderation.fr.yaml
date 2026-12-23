@@ -18,3 +18,7 @@ error:
   report_too_many: "Vous avez envoyé trop de signalements récemment. Réessayez plus tard."
   report_closed: "Ce signalement a déjà été traité."
   report_note_too_long: "Gardez la note sous %max% caractères."
+  flag_dismissed: "Ce signalement a déjà été traité."
+abuse_flag:
+  repeated_reports: "%count% signalements ouverts de la part de %reporters% joueurs différents au cours des %days% derniers jours."
+  multi_accounting: "%count% comptes qui semblent liés : %accounts%."

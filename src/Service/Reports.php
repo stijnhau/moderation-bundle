@@ -26,14 +26,17 @@ final class Reports
         private readonly int $detailsMax,
         private readonly bool $oneOpenPerUser,
         private readonly ?RateLimiterFactoryInterface $limiter = null,
+        private readonly ?AbuseFlags $abuseFlags = null,
     ) {
     }
 
     /**
      * The limiter is asked last: a report refused for another reason doesn't
-     * use any of the allowance.
+     * use any of the allowance. With abuse flags on, the reported user is
+     * flagged when this makes it a pattern.
      *
      * @param bool $flush false: only persisted, for the caller to flush with its own change
+     *                    (and then to call AbuseFlags::checkReports())
      *
      * @throws ModerationException
      */
@@ -64,6 +67,7 @@ final class Reports
         $this->entityManager->persist($report);
         if ($flush) {
             $this->entityManager->flush();
+            $this->abuseFlags?->checkReports($report);
         }
     }
 

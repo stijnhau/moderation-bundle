@@ -18,3 +18,7 @@ error:
   report_too_many: "Je hebt de laatste tijd te veel meldingen gedaan. Probeer het later opnieuw."
   report_closed: "Deze melding is al afgehandeld."
   report_note_too_long: "Houd de notitie onder de %max% tekens."
+  flag_dismissed: "Deze signalering is al afgehandeld."
+abuse_flag:
+  repeated_reports: "%count% openstaande meldingen van %reporters% verschillende spelers in de afgelopen %days% dagen."
+  multi_accounting: "%count% accounts die bij elkaar lijken te horen: %accounts%."

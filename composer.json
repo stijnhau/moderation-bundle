@@ -1,6 +1,6 @@
 {
     "name": "stijnhau/moderation-bundle",
-    "description": "User moderation for Symfony apps: temporary or permanent bans and mutes with reasons, user reports, admin role changes, an audit log, and ban enforcement at login and mid-session.",
+    "description": "User moderation for Symfony apps: temporary or permanent bans and mutes with reasons, user reports, automatic abuse flags, admin role changes, an audit log, and ban enforcement at login and mid-session.",
     "keywords": ["symfony", "bundle", "moderation", "ban", "mute", "report", "audit log", "admin"],
     "homepage": "https://github.com/stijnhau/moderation-bundle",
     "type": "symfony-bundle",

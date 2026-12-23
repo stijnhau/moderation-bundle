@@ -2,7 +2,7 @@
 
 User moderation for Symfony apps, shared by CityWars, Crime-Life and F1Manager:
 temporary or permanent bans and mutes with a reason, granting and revoking admin,
-reports by users, one audit log of who did what, and ban enforcement at login and in open sessions.
+reports by users, automatic abuse flags, one audit log of who did what, and ban enforcement at login and in open sessions.
 
 | Piece | What it does |
 | --- | --- |
@@ -10,6 +10,7 @@ reports by users, one audit log of who did what, and ban enforcement at login an
 | `Service\Moderation` | `ban()`, `unban()`, `mute()`, `unmute()`, `grantAdmin()`, `revokeAdmin()`, each with its rules and saved together with its audit log entry. `assertNotMuted()` is for the app's forum, message and chat guards. |
 | `Model\AbstractAuditLogEntry`, `Service\AuditLog`, `Query\AuditLogReader` | The audit log: action (your own names), actor (null for the system), subject user plus a frozen description, JSON details, and time. Moderation records its own actions; record anything else with `AuditLog::record()`. |
 | `Model\AbstractReport`, `Service\Reports`, `Repository\AbstractReportRepository` | Users reporting each other, or something someone wrote: `submit()`, `close()` and the admins' queue. See [Reports](#reports). |
+| `Model\AbstractAbuseFlag`, `Service\AbuseFlags`, `Repository\AbstractAbuseFlagRepository` | Flags users worth a look, such as someone several people reported this week. See [Abuse flags](#abuse-flags). |
 | `Security\BannedUserChecker` | Refuses banned users at login (as the firewall's `user_checker`, or called from yours). |
 | `Security\ActiveBanListener` | Logs a banned user out on their next request, adds a flash, and redirects to login. `BannedUserLoggedOutEvent` lets you adjust the response. |
 
@@ -46,6 +47,15 @@ composer require stijnhau/moderation-bundle
            details_max: 1000            # also for the admin's note
            one_open_per_user: false     # true: no second report while the first is open
            limiter: ~                   # a framework.rate_limiter name: reports per reporter
+       abuse_flags:
+           flag_class: App\Entity\AbuseFlag   # ~: no abuse flags
+           repeated_reports:
+               enabled: true
+               min_reports: 3           # still open,
+               min_reporters: 2         # from this many different people,
+               days: 7                  # in this many days
+           linked_accounts:
+               min_accounts: 3
        enforcement:
            enabled: true
            redirect_route: app_login
@@ -100,6 +110,28 @@ different reporters since a date, to spot a pattern).
 
 Deleting a user's row deletes the reports by and about them. The reported user
 shouldn't learn who reported them: mind that in data exports.
+
+## Abuse flags
+
+Optional too: set `abuse_flags.flag_class` to an entity extending
+`AbstractAbuseFlag`, with a repository extending `AbstractAbuseFlagRepository`
+(both work like the report ones above; keep the flag's constructor). A flag only
+tells the admins to take a look: it never bans or mutes anyone. A user has at
+most one open flag.
+
+- **Repeated reports**: checked by `Reports::submit()`. Nothing to call, unless
+  you pass `flush: false`; then call `AbuseFlags::checkReports($report)` after
+  your own flush.
+- **Linked accounts**: `AbuseFlags::checkLinkedAccounts($users)` flags them all if
+  there are at least `min_accounts`. You decide what links them, such as the
+  address they registered from.
+- **Your own pattern**: `AbuseFlags::raise($user, 'some_reason', ['amount' => 5])`,
+  with a text for `abuse_flag.some_reason` in the `stijnhau_moderation` domain
+  (`%amount%`).
+
+`AbuseFlags::dismiss($flag, $admin)` closes one. A flag stores facts rather than a
+text, so `{{ flag|trans }}` explains it in the admin's own language. The
+repository has `queryOpenFirst()`, `findOpen()`, `countOpen()` and `findOpenFor()`.
 
 Time comes from the `clock` service. Errors are `ModerationException`s, with keys
 in the `stijnhau_moderation` domain (en/nl/fr included).
