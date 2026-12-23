@@ -11,3 +11,10 @@ error:
   banned_cannot_be_admin: 'Een verbannen account kan geen admin worden.'
   cannot_revoke_self: 'Je kunt je eigen adminrol niet intrekken.'
   muted: 'Je bent gedempt tot %until%: %reason%'
+  report_self: "Je kunt jezelf niet melden."
+  report_details_too_short: "Beschrijf wat er is gebeurd met wat meer detail."
+  report_details_too_long: "Houd de details onder de %max% tekens."
+  report_already_open: "Je hebt al een open melding tegen %name%."
+  report_too_many: "Je hebt de laatste tijd te veel meldingen gedaan. Probeer het later opnieuw."
+  report_closed: "Deze melding is al afgehandeld."
+  report_note_too_long: "Houd de notitie onder de %max% tekens."

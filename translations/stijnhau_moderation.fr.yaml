@@ -11,3 +11,10 @@ error:
   banned_cannot_be_admin: 'Un compte banni ne peut pas devenir admin.'
   cannot_revoke_self: 'Vous ne pouvez pas retirer votre propre rôle admin.'
   muted: "Vous êtes réduit au silence jusqu'au %until% : %reason%"
+  report_self: "Vous ne pouvez pas vous signaler vous-même."
+  report_details_too_short: "Merci de décrire ce qui s'est passé avec un peu plus de détails."
+  report_details_too_long: "Gardez les détails sous %max% caractères."
+  report_already_open: "Vous avez déjà un signalement ouvert contre %name%."
+  report_too_many: "Vous avez envoyé trop de signalements récemment. Réessayez plus tard."
+  report_closed: "Ce signalement a déjà été traité."
+  report_note_too_long: "Gardez la note sous %max% caractères."

@@ -11,6 +11,7 @@ use Stijnhau\ModerationBundle\Security\ActiveBanListener;
 use Stijnhau\ModerationBundle\Security\BannedUserChecker;
 use Stijnhau\ModerationBundle\Service\AuditLog;
 use Stijnhau\ModerationBundle\Service\Moderation;
+use Stijnhau\ModerationBundle\Service\Reports;
 use Symfony\Bundle\SecurityBundle\SecurityBundle;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -35,6 +36,11 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
  *         unmuted: unmuted
  *         admin_granted: admin_granted
  *         admin_revoked: admin_revoked
+ *     reports:                                 # rules for Service\Reports
+ *         details_min: 0                       # characters; 0: details are optional
+ *         details_max: 1000
+ *         one_open_per_user: false             # true: no second report while the first is open
+ *         limiter: ~                           # a framework.rate_limiter name: reports per reporter
  *     enforcement:
  *         enabled: true                        # end banned users' open sessions (needs SecurityBundle)
  *         redirect_route: app_login
@@ -67,6 +73,15 @@ final class StijnhauModerationBundle extends AbstractBundle
                     ->children()
                         ->scalarNode('entry_class')->defaultNull()->end()
                         ->integerNode('per_page')->defaultValue(50)->min(1)->end()
+                    ->end()
+                ->end()
+                ->arrayNode('reports')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->integerNode('details_min')->defaultValue(0)->min(0)->end()
+                        ->integerNode('details_max')->defaultValue(1000)->min(1)->end()
+                        ->booleanNode('one_open_per_user')->defaultFalse()->end()
+                        ->scalarNode('limiter')->defaultNull()->end()
                     ->end()
                 ->end()
                 ->arrayNode('enforcement')
@@ -137,6 +152,16 @@ final class StijnhauModerationBundle extends AbstractBundle
                 \is_bool($config['require_reason']) ? ($config['require_reason'] ? self::ACTIONS : []) : $config['require_reason'],
                 $config['protect_admins'],
                 service('event_dispatcher')->nullOnInvalid(),
+            ]);
+
+        $services->set(Reports::class)
+            ->args([
+                service('doctrine.orm.entity_manager'),
+                service('clock'),
+                $config['reports']['details_min'],
+                $config['reports']['details_max'],
+                $config['reports']['one_open_per_user'],
+                null !== $config['reports']['limiter'] ? service('limiter.'.$config['reports']['limiter']) : null,
             ]);
 
         if (!class_exists(SecurityBundle::class)) {

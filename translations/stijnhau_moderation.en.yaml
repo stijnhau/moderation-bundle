@@ -11,3 +11,10 @@ error:
   banned_cannot_be_admin: 'A banned account cannot be made admin.'
   cannot_revoke_self: 'You cannot revoke your own admin role.'
   muted: 'You are muted until %until%: %reason%'
+  report_self: "You can't report yourself."
+  report_details_too_short: "Please describe what happened in a bit more detail."
+  report_details_too_long: "Keep the details under %max% characters."
+  report_already_open: "You already have an open report against %name%."
+  report_too_many: "You've filed too many reports recently. Try again later."
+  report_closed: "This report has already been handled."
+  report_note_too_long: "Keep the note under %max% characters."

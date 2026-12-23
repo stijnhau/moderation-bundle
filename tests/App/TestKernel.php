@@ -9,9 +9,11 @@ use Stijnhau\ModerationBundle\Query\AuditLogReader;
 use Stijnhau\ModerationBundle\Security\BannedUserChecker;
 use Stijnhau\ModerationBundle\Service\AuditLog;
 use Stijnhau\ModerationBundle\Service\Moderation;
+use Stijnhau\ModerationBundle\Service\Reports;
 use Stijnhau\ModerationBundle\StijnhauModerationBundle;
 use Stijnhau\ModerationBundle\Tests\App\Entity\AuditLogEntry;
 use Stijnhau\ModerationBundle\Tests\App\Entity\User;
+use Stijnhau\ModerationBundle\Tests\App\Repository\ReportRepository;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Bundle\SecurityBundle\SecurityBundle;
@@ -63,6 +65,8 @@ final class TestKernel extends Kernel
             'translator' => ['fallbacks' => ['en']],
             'default_locale' => 'en',
             'router' => ['utf8' => true],
+            'cache' => ['app' => 'cache.adapter.array'],
+            'rate_limiter' => ['reports' => ['policy' => 'fixed_window', 'limit' => 3, 'interval' => '1 hour']],
         ]);
         $container->extension('doctrine', [
             'dbal' => ['url' => 'sqlite:///:memory:'],
@@ -81,12 +85,14 @@ final class TestKernel extends Kernel
             'user_class' => User::class,
             'audit_log' => ['entry_class' => AuditLogEntry::class],
             'actions' => ['banned' => 'user.banned'],
+            'reports' => ['details_min' => 5, 'details_max' => 40, 'one_open_per_user' => true, 'limiter' => 'reports'],
             'enforcement' => ['redirect_route' => 'login'],
         ]);
         $services = $container->services();
-        foreach ([Moderation::class, AuditLog::class, AuditLogReader::class, BannedUserChecker::class] as $id) {
+        foreach ([Moderation::class, AuditLog::class, AuditLogReader::class, BannedUserChecker::class, Reports::class] as $id) {
             $services->alias('test.'.$id, $id)->public();
         }
+        $services->set(ReportRepository::class)->autowire()->autoconfigure()->public();
         $services->set('clock', MockClock::class)->args(['2026-01-01 12:00:00'])->public();
     }
 

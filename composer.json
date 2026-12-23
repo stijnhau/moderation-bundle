@@ -1,7 +1,7 @@
 {
     "name": "stijnhau/moderation-bundle",
-    "description": "User moderation for Symfony apps: temporary or permanent bans and mutes with reasons, admin role changes, an audit log, and ban enforcement at login and mid-session.",
-    "keywords": ["symfony", "bundle", "moderation", "ban", "mute", "audit log", "admin"],
+    "description": "User moderation for Symfony apps: temporary or permanent bans and mutes with reasons, user reports, admin role changes, an audit log, and ban enforcement at login and mid-session.",
+    "keywords": ["symfony", "bundle", "moderation", "ban", "mute", "report", "audit log", "admin"],
     "homepage": "https://github.com/stijnhau/moderation-bundle",
     "type": "symfony-bundle",
     "license": "MIT",
@@ -22,11 +22,13 @@
         "phpunit/phpunit": "^13.4",
         "symfony/browser-kit": "^8.1",
         "symfony/event-dispatcher": "^8.1",
+        "symfony/rate-limiter": "^8.1",
         "symfony/security-bundle": "^8.1",
         "symfony/translation": "^8.1",
         "symfony/yaml": "^8.1"
     },
     "suggest": {
+        "symfony/rate-limiter": "To limit how many reports one user can submit",
         "symfony/security-bundle": "For ban enforcement: the login user checker and ending banned users' open sessions"
     },
     "autoload": {
