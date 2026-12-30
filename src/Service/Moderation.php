@@ -29,6 +29,8 @@ final class Moderation
     public const string UNMUTED = 'unmuted';
     public const string ADMIN_GRANTED = 'admin_granted';
     public const string ADMIN_REVOKED = 'admin_revoked';
+    public const string IMPERSONATION_STARTED = 'impersonation_started';
+    public const string IMPERSONATION_STOPPED = 'impersonation_stopped';
 
     /**
      * @param array<string, string> $actionNames    Moderation::* => what the audit log calls it
@@ -168,6 +170,33 @@ final class Moderation
                 '%reason%' => (string) $user->getMuteReason(),
             ]);
         }
+    }
+
+    /**
+     * Called by the bundle when an admin starts or stops impersonating a user;
+     * ImpersonationVoter has already checked that they may.
+     *
+     * @internal
+     */
+    public function recordImpersonation(ModeratableUserInterface $admin, ModeratableUserInterface $target, bool $started): void
+    {
+        // Users from the session aren't the entity manager's.
+        $admin = $this->managed($admin);
+        $target = $this->managed($target);
+        if (null === $admin || null === $target) {
+            if ($started) {
+                throw new \RuntimeException('Cannot impersonate: the admin or the user no longer exists.');
+            }
+
+            return;
+        }
+
+        $this->save($started ? self::IMPERSONATION_STARTED : self::IMPERSONATION_STOPPED, $admin, $target, null, []);
+    }
+
+    private function managed(ModeratableUserInterface $user): ?ModeratableUserInterface
+    {
+        return $this->entityManager->find($this->entityManager->getClassMetadata($user::class)->getName(), $user->getId());
     }
 
     private function assertMayActOn(ModeratableUserInterface $admin, ModeratableUserInterface $target): void

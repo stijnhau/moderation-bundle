@@ -9,7 +9,7 @@ use Stijnhau\ModerationBundle\Model\ModeratableUserInterface;
 
 /**
  * An admin banned, unbanned, muted, unmuted, granted or revoked admin on a
- * user - dispatched before the change is flushed, so a listener's own
+ * user, or started or stopped impersonating them - dispatched before the change is flushed, so a listener's own
  * writes (an extra column, a notification) land in the same flush.
  * `$action` is one of the Moderation::* constants.
  */

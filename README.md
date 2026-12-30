@@ -42,6 +42,8 @@ composer require stijnhau/moderation-bundle
            unmuted: user.unmuted
            admin_granted: admin.granted
            admin_revoked: admin.revoked
+           impersonation_started: user.impersonation_started
+           impersonation_stopped: user.impersonation_stopped
        reports:
            details_min: 0               # characters; 0: details are optional
            details_max: 1000            # also for the admin's note
@@ -56,6 +58,9 @@ composer require stijnhau/moderation-bundle
                days: 7                  # in this many days
            linked_accounts:
                min_accounts: 3
+       impersonation:
+           enabled: false               # see Impersonation below
+           admin_role: ROLE_ADMIN
        enforcement:
            enabled: true
            redirect_route: app_login
@@ -132,6 +137,55 @@ most one open flag.
 `AbuseFlags::dismiss($flag, $admin)` closes one. A flag stores facts rather than a
 text, so `{{ flag|trans }}` explains it in the admin's own language. The
 repository has `queryOpenFirst()`, `findOpen()`, `countOpen()` and `findOpenFor()`.
+
+## Impersonation
+
+Optional: an admin uses the site as one of its users, to see what they see. It is
+Symfony's `switch_user` with rules and a log: the start and the end are always in
+the audit log. If the start can't be saved, the admin isn't switched. Needs
+Symfony 8.2.
+
+```yaml
+# config/packages/stijnhau_moderation.yaml
+stijnhau_moderation:
+    impersonation: true
+
+# config/packages/security.yaml, in the firewall
+switch_user:
+    role: MODERATION_IMPERSONATE
+    path: stijnhau_moderation_impersonate
+    enable_csrf: true
+
+# config/routes/stijnhau_moderation.yaml
+stijnhau_moderation:
+    resource: '@StijnhauModerationBundle/config/routes.php'
+    prefix: /admin
+```
+
+Keep `path` and `enable_csrf`: without them a link or an image on a page can
+switch an admin.
+
+Nobody can impersonate themselves, another admin or a banned user. Add your own
+rules, such as no deleted accounts, in a service that implements
+`ImpersonationRuleInterface`.
+
+In Twig:
+
+```twig
+{% if is_granted('MODERATION_IMPERSONATE', user) %}
+    {{ impersonation_button('Impersonate', user.userIdentifier, path('home')) }}
+{% endif %}
+{% if is_granted('IS_IMPERSONATOR') %}
+    You are using the site as {{ app.user.userIdentifier }}.
+    {{ impersonation_exit_button('Stop', path('admin_user', {id: app.user.id})) }}
+{% endif %}
+```
+
+For a page drawn by JavaScript, `Impersonation::startForm()` and `exitForm()` give
+the form's action and hidden fields. Submit it as a real form.
+
+What the admin does in between happens as the user, and isn't logged separately.
+A session that expires leaves no end in the log.
 
 Time comes from the `clock` service. Errors are `ModerationException`s, with keys
 in the `stijnhau_moderation` domain (en/nl/fr included).

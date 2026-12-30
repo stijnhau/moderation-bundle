@@ -10,8 +10,12 @@ use Stijnhau\ModerationBundle\Model\ModeratableUserInterface;
 use Stijnhau\ModerationBundle\Query\AuditLogReader;
 use Stijnhau\ModerationBundle\Security\ActiveBanListener;
 use Stijnhau\ModerationBundle\Security\BannedUserChecker;
+use Stijnhau\ModerationBundle\Security\ImpersonationListener;
+use Stijnhau\ModerationBundle\Security\ImpersonationRuleInterface;
+use Stijnhau\ModerationBundle\Security\ImpersonationVoter;
 use Stijnhau\ModerationBundle\Service\AbuseFlags;
 use Stijnhau\ModerationBundle\Service\AuditLog;
+use Stijnhau\ModerationBundle\Service\Impersonation;
 use Stijnhau\ModerationBundle\Service\Moderation;
 use Stijnhau\ModerationBundle\Service\Reports;
 use Symfony\Bundle\SecurityBundle\SecurityBundle;
@@ -20,8 +24,11 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Component\Security\Http\Event\LogoutEvent;
+use Symfony\Component\Security\Http\Event\SwitchUserEvent;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
 
 /**
  * stijnhau_moderation:
@@ -38,6 +45,8 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
  *         unmuted: unmuted
  *         admin_granted: admin_granted
  *         admin_revoked: admin_revoked
+ *         impersonation_started: impersonation_started
+ *         impersonation_stopped: impersonation_stopped
  *     reports:                                 # rules for Service\Reports
  *         details_min: 0                       # characters; 0: details are optional
  *         details_max: 1000
@@ -58,10 +67,16 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
  *         priority: -10                        # kernel.request, after the firewall
  *         message_permanent: stijnhau_moderation.banned_permanent   # `security` domain
  *         message_temporary: stijnhau_moderation.banned_until
+ *     impersonation:
+ *         enabled: false                       # needs the audit log, SecurityBundle 8.2 and switch_user in security.yaml
+ *         admin_role: ROLE_ADMIN
  */
 final class StijnhauModerationBundle extends AbstractBundle
 {
     private const array ACTIONS = [Moderation::BANNED, Moderation::UNBANNED, Moderation::MUTED, Moderation::UNMUTED, Moderation::ADMIN_GRANTED, Moderation::ADMIN_REVOKED];
+
+    /** Logged, but nothing an admin gives a reason for. */
+    private const array IMPERSONATION_ACTIONS = [Moderation::IMPERSONATION_STARTED, Moderation::IMPERSONATION_STOPPED];
 
     protected string $extensionAlias = 'stijnhau_moderation';
 
@@ -125,10 +140,16 @@ final class StijnhauModerationBundle extends AbstractBundle
                         ->scalarNode('message_temporary')->defaultValue('stijnhau_moderation.banned_until')->end()
                     ->end()
                 ->end()
+                ->arrayNode('impersonation')
+                    ->canBeEnabled()
+                    ->children()
+                        ->scalarNode('admin_role')->defaultValue('ROLE_ADMIN')->cannotBeEmpty()->end()
+                    ->end()
+                ->end()
                 ->arrayNode('actions')
                     ->addDefaultsIfNotSet()
                     ->children();
-        foreach (self::ACTIONS as $action) {
+        foreach ([...self::ACTIONS, ...self::IMPERSONATION_ACTIONS] as $action) {
             $actions->scalarNode($action)->defaultValue($action)->cannotBeEmpty()->end();
         }
     }
@@ -163,6 +184,10 @@ final class StijnhauModerationBundle extends AbstractBundle
         $entryClass = $config['audit_log']['entry_class'];
         if (null !== $entryClass && class_exists($entryClass) && !is_subclass_of($entryClass, AbstractAuditLogEntry::class)) {
             throw new \InvalidArgumentException(\sprintf('stijnhau_moderation.audit_log.entry_class (%s) must extend %s.', $entryClass, AbstractAuditLogEntry::class));
+        }
+
+        if ($config['impersonation']['enabled'] && null === $entryClass) {
+            throw new \InvalidArgumentException('stijnhau_moderation.impersonation needs stijnhau_moderation.audit_log.entry_class: impersonating is always logged.');
         }
 
         $services = $container->services()->defaults()->private();
@@ -221,6 +246,24 @@ final class StijnhauModerationBundle extends AbstractBundle
 
         $services->set(BannedUserChecker::class)
             ->args([service('clock'), $config['enforcement']['message_permanent'], $config['enforcement']['message_temporary']]);
+
+        if ($config['impersonation']['enabled']) {
+            $builder->registerForAutoconfiguration(ImpersonationRuleInterface::class)->addTag('stijnhau_moderation.impersonation_rule');
+            $services->set(Impersonation::class)
+                ->args([service('security.token_storage'), service('security.authorization_checker'), service('security.impersonate_url_generator')]);
+            $services->set(ImpersonationVoter::class)
+                ->args([
+                    service('security.access.decision_manager'),
+                    service('clock'),
+                    $config['impersonation']['admin_role'],
+                    tagged_iterator('stijnhau_moderation.impersonation_rule'),
+                ])
+                ->tag('security.voter');
+            $services->set(ImpersonationListener::class)
+                ->args([service(Moderation::class), service('security.token_storage')])
+                ->tag('kernel.event_listener', ['event' => SwitchUserEvent::class, 'method' => 'onSwitch'])
+                ->tag('kernel.event_listener', ['event' => LogoutEvent::class, 'method' => 'onLogout']);
+        }
 
         if ($config['enforcement']['enabled']) {
             $services->set(ActiveBanListener::class)
